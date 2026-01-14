@@ -24,7 +24,6 @@ export const errorHandler = (
     method: req.method,
   });
 
-  // Handle known operational errors
   if (err instanceof AppError) {
     const response: ApiResponse = {
       success: false,

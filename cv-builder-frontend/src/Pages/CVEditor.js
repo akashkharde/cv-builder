@@ -13,6 +13,8 @@ import {
     AccordionDetails,
     IconButton,
     Box,
+    Stack,
+    Divider,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SaveIcon from "@mui/icons-material/Save";
@@ -22,6 +24,7 @@ import Navbar from "./Navbar";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCVById, updateCV, autosaveCV, deleteCV } from "../Redux/features/cv/cvThunks";
 import { resetCurrentCV, setIsNewProgress } from "../Redux/slices/cvSlice";
+import { showNotification, showConfirmDialog } from "../Redux/slices/uiSlice";
 import debounce from "lodash/debounce";
 import ModernCVRenderer from "../components/ModernCVRenderer";
 
@@ -329,7 +332,7 @@ const CVEditor = () => {
         if (!formData) return;
 
         if (!validateForm()) {
-            alert("Please fill in all required fields.");
+            dispatch(showNotification({ message: "Please fill in all required fields.", severity: 'warning' }));
             return;
         }
 
@@ -357,18 +360,35 @@ const CVEditor = () => {
 
     /**
      * Cancel changes and redirect to dashboard.
-     * If it's a new CV (isNewProgress is true), delete it from the database first.
      */
-    const handleCancel = async () => {
-        if (setIsNewProgress && id) {
-            try {
-                await dispatch(deleteCV(id)).unwrap();
-            } catch (error) {
-                console.error("Failed to delete draft CV on cancel:", error);
-            }
-        }
+    const handleCancel = () => {
         dispatch(setIsNewProgress(false));
         navigate("/");
+    };
+
+    /**
+     * Handle CV deletion with confirmation.
+     */
+    const handleDelete = () => {
+        if (!id || id === "new") return;
+
+        dispatch(showConfirmDialog({
+            title: "Delete CV",
+            message: "Are you sure you want to delete this CV? This action cannot be undone.",
+            confirmText: "Delete",
+            onConfirm: async () => {
+                try {
+                    await dispatch(deleteCV(id)).unwrap();
+                    dispatch(showNotification({ message: "CV deleted successfully", severity: "success" }));
+                    navigate("/");
+                } catch (error) {
+                    dispatch(showNotification({
+                        message: "Failed to delete CV: " + (error || "Unknown error"),
+                        severity: "error"
+                    }));
+                }
+            }
+        }));
     };
 
     const handleAccordionChange = (panel) => (event, isExpanded) => {
@@ -389,571 +409,626 @@ const CVEditor = () => {
     return (
         <>
             <Navbar />
-            <div className="bg-gray-100 min-h-screen p-4 md:p-6">
-                {/* Header area - responsive */}
-                <Paper className="p-4 mb-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 md:sticky md:top-20 z-10">
-                    <div className="w-full sm:w-auto">
-                        <TextField
-                            variant="standard"
-                            value={formData.title}
-                            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                            placeholder="CV Title (e.g., Software Engineer CV)"
-                            fullWidth
-                            error={!!validationErrors.title}
-                            helperText={validationErrors.title}
-                            InputProps={{ style: { fontSize: "1.25rem", fontWeight: 700 } }}
-                        />
-                        <Typography
-                            variant="caption"
-                            display="block"
-                            color={saveStatus === "error" ? "error" : "textSecondary"}
-                        >
-                            {saveStatus === "saving"
-                                ? "Saving..."
-                                : saveStatus === "saved"
-                                    ? "All changes saved."
-                                    : saveStatus === "error"
-                                        ? "Error saving changes"
-                                        : "Draft saved locally"}
-                        </Typography>
-                    </div>
+            <Box className="bg-gray-100 min-h-screen">
+                {/* Header area - Modern & Sticky */}
+                <Paper
+                    elevation={0}
+                    className="p-4 border-b md:sticky md:top-0 z-20 bg-white"
+                >
+                    <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+                        <Stack direction="row" spacing={2} className="flex-grow items-center">
+                            <Box className="flex-grow max-w-md">
+                                <TextField
+                                    variant="standard"
+                                    value={formData.title}
+                                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                                    placeholder="CV Title (e.g., Software Engineer CV)"
+                                    fullWidth
+                                    error={!!validationErrors.title}
+                                    helperText={validationErrors.title}
+                                    InputProps={{
+                                        disableUnderline: true,
+                                        style: { fontSize: "1.5rem", fontWeight: 700, color: '#1a202c' }
+                                    }}
+                                />
+                                <Box className="flex items-center gap-2 mt-1">
+                                    <Box
+                                        className={`w-2 h-2 rounded-full ${saveStatus === 'saving' ? 'bg-yellow-400 animate-pulse' :
+                                            saveStatus === 'saved' ? 'bg-green-500' : 'bg-gray-300'
+                                            }`}
+                                    />
+                                    <Typography variant="caption" color="textSecondary" className="font-medium">
+                                        {saveStatus === "saving" ? "Saving changes..." :
+                                            saveStatus === "saved" ? "All changes saved" :
+                                                saveStatus === "error" ? "Error saving" : "Ready to save"}
+                                    </Typography>
+                                </Box>
+                            </Box>
+                        </Stack>
 
-                    <div className="flex gap-2 items-center">
-                        <Button
-                            variant="outlined"
-                            color="error"
-                            onClick={handleCancel}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="outlined"
-                            onClick={() => {
-                                // Reset to backend version if you want (optional)
-                                if (currentCV) {
-                                    setFormData({
-                                        title: currentCV.title || "",
-                                        data: {
-                                            basicDetails: currentCV.data?.basicDetails || {},
-                                            education: currentCV.data?.education || [],
-                                            experience: currentCV.data?.experience || [],
-                                            projects: currentCV.data?.projects || [],
-                                            skills: currentCV.data?.skills || [],
-                                            socialProfiles: currentCV.data?.socialProfiles || [],
-                                        },
-                                    });
-                                } else {
-                                    setFormData(emptyCV);
-                                }
-                            }}
-                        >
-                            Reset
-                        </Button>
-
-                        <Button
-                            variant="contained"
-                            startIcon={<SaveIcon />}
-                            onClick={handleSave}
-                            color="primary"
-                            disabled={saveStatus === "saving"}
-                        >
-                            Save
-                        </Button>
+                        <Stack direction="row" spacing={1.5}>
+                            {id && id !== "new" && (
+                                <Button
+                                    variant="outlined"
+                                    color="error"
+                                    startIcon={<DeleteIcon />}
+                                    onClick={handleDelete}
+                                    sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
+                                >
+                                    Delete CV
+                                </Button>
+                            )}
+                            <Button
+                                variant="outlined"
+                                color="inherit"
+                                onClick={id && id !== "new" ? () => navigate("/") : handleCancel}
+                                sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
+                            >
+                                {id && id !== "new" ? "Exit" : "Cancel"}
+                            </Button>
+                            <Button
+                                variant="outlined"
+                                color="primary"
+                                onClick={() => {
+                                    if (currentCV) {
+                                        setFormData({
+                                            title: currentCV.title || "",
+                                            data: {
+                                                basicDetails: currentCV.data?.basicDetails || {},
+                                                education: currentCV.data?.education || [],
+                                                experience: currentCV.data?.experience || [],
+                                                projects: currentCV.data?.projects || [],
+                                                skills: currentCV.data?.skills || [],
+                                                socialProfiles: currentCV.data?.socialProfiles || [],
+                                            },
+                                        });
+                                    } else {
+                                        setFormData(emptyCV);
+                                    }
+                                }}
+                                sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
+                            >
+                                Reset
+                            </Button>
+                            <Button
+                                variant="contained"
+                                startIcon={<SaveIcon />}
+                                onClick={handleSave}
+                                color="primary"
+                                disabled={saveStatus === "saving"}
+                                sx={{ borderRadius: 2, textTransform: 'none', px: 4, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                            >
+                                Save CV
+                            </Button>
+                        </Stack>
                     </div>
                 </Paper>
 
-                <Grid container spacing={4}>
-                    {/* Editor column */}
-                    <Grid
-                        item
-                        xs={12}
-                        md={6}
-                        sx={{
-                            '@media (min-width: 768px)': {
-                                flexBasis: '50%',
-                                maxWidth: '50%'
-                            }
-                        }}
-                    >
-                        {/* Basic Details */}
-                        <Accordion expanded={expanded === "basicDetails"} onChange={handleAccordionChange("basicDetails")}>
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Typography variant="h6">Basic Details</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                <Grid container spacing={2}>
-                                    <Grid item xs={12} sm={6}>
-                                        <TextField
-                                            fullWidth
-                                            label="Full Name"
-                                            name="name"
-                                            value={formData.data.basicDetails.name || ""}
-                                            onChange={handleBasicChange}
-                                            error={!!validationErrors["basicDetails.name"]}
-                                            helperText={validationErrors["basicDetails.name"]}
-                                        />
-                                    </Grid>
-                                    <Grid item xs={12} sm={6}>
-                                        <TextField
-                                            fullWidth
-                                            label="Email"
-                                            name="email"
-                                            value={formData.data.basicDetails.email || ""}
-                                            onChange={handleBasicChange}
-                                            error={!!validationErrors["basicDetails.email"]}
-                                            helperText={validationErrors["basicDetails.email"]}
-                                        />
-                                    </Grid>
-                                    <Grid item xs={12} sm={6}>
-                                        <TextField
-                                            fullWidth
-                                            label="Phone"
-                                            name="phone"
-                                            value={formData.data.basicDetails.phone || ""}
-                                            onChange={handleBasicChange}
-                                            error={!!validationErrors["basicDetails.phone"]}
-                                            helperText={validationErrors["basicDetails.phone"]}
-                                        />
-                                    </Grid>
-                                    <Grid item xs={12}>
-                                        <TextField
-                                            fullWidth
-                                            multiline
-                                            rows={3}
-                                            label="Professional Summary"
-                                            name="introductoryParagraph"
-                                            value={formData.data.basicDetails.introductoryParagraph || ""}
-                                            onChange={handleBasicChange}
-                                            error={!!validationErrors["basicDetails.introductoryParagraph"]}
-                                            helperText={validationErrors["basicDetails.introductoryParagraph"]}
-                                        />
-                                    </Grid>
-                                </Grid>
-                            </AccordionDetails>
-                        </Accordion>
-
-                        {/* Education */}
-                        <Accordion expanded={expanded === "education"} onChange={handleAccordionChange("education")}>
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Typography variant="h6">Education</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                {(formData.data.education || []).map((edu, index) => (
-                                    <div key={index} className="mb-4 p-4 border rounded relative">
-                                        <IconButton
-                                            size="small"
-                                            className="absolute top-2 right-2"
-                                            onClick={() => handleRemoveItem("education", index)}
-                                        >
-                                            <DeleteIcon />
-                                        </IconButton>
-
-                                        <Grid container spacing={2}>
-                                            <Grid item xs={12}>
-                                                <TextField
-                                                    fullWidth
-                                                    label="Institution"
-                                                    value={edu.institution || ""}
-                                                    onChange={(e) => handleArrayChange("education", index, "institution", e.target.value)}
-                                                    error={!!validationErrors[`education.${index}.institution`]}
-                                                    helperText={validationErrors[`education.${index}.institution`]}
-                                                />
-                                            </Grid>
-
-                                            <Grid item xs={6}>
-                                                <TextField
-                                                    fullWidth
-                                                    label="Degree"
-                                                    value={edu.degreeName || ""}
-                                                    onChange={(e) => handleArrayChange("education", index, "degreeName", e.target.value)}
-                                                    error={!!validationErrors[`education.${index}.degreeName`]}
-                                                    helperText={validationErrors[`education.${index}.degreeName`]}
-                                                />
-                                            </Grid>
-
-                                            <Grid item xs={6}>
-                                                <TextField
-                                                    fullWidth
-                                                    label="Year / End Date"
-                                                    value={edu.endDate || ""}
-                                                    onChange={(e) => handleArrayChange("education", index, "endDate", e.target.value)}
-                                                    error={!!validationErrors[`education.${index}.endDate`]}
-                                                    helperText={validationErrors[`education.${index}.endDate`]}
-                                                />
-                                            </Grid>
-                                        </Grid>
+                <div className="max-w-[1600px] mx-auto p-4 md:p-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        {/* Editor column - Always on Left on Desktop */}
+                        <div className="lg:col-span-6 xl:col-span-6">
+                            <div className="flex flex-col gap-6">
+                                {/* Basic Details - Permanent Section (No Accordion for better focus) */}
+                                <div className="border rounded-xl p-6 bg-white overflow-hidden shadow-sm">
+                                    <h6 className="text-lg font-bold text-gray-800 mb-6 border-b pb-2">Basic Details</h6>
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        <div>
+                                            <TextField
+                                                fullWidth
+                                                label="Full Name"
+                                                name="name"
+                                                variant="outlined"
+                                                value={formData.data.basicDetails.name || ""}
+                                                onChange={handleBasicChange}
+                                                error={!!validationErrors["basicDetails.name"]}
+                                                helperText={validationErrors["basicDetails.name"]}
+                                            />
+                                        </div>
+                                        <div>
+                                            <TextField
+                                                fullWidth
+                                                label="Email"
+                                                name="email"
+                                                variant="outlined"
+                                                value={formData.data.basicDetails.email || ""}
+                                                onChange={handleBasicChange}
+                                                error={!!validationErrors["basicDetails.email"]}
+                                                helperText={validationErrors["basicDetails.email"]}
+                                            />
+                                        </div>
+                                        <div>
+                                            <TextField
+                                                fullWidth
+                                                label="Phone"
+                                                name="phone"
+                                                variant="outlined"
+                                                value={formData.data.basicDetails.phone || ""}
+                                                onChange={handleBasicChange}
+                                                error={!!validationErrors["basicDetails.phone"]}
+                                                helperText={validationErrors["basicDetails.phone"]}
+                                            />
+                                        </div>
+                                        <div className="md:col-span-3">
+                                            <TextField
+                                                fullWidth
+                                                multiline
+                                                rows={4}
+                                                label="Professional Summary"
+                                                name="introductoryParagraph"
+                                                variant="outlined"
+                                                value={formData.data.basicDetails.introductoryParagraph || ""}
+                                                onChange={handleBasicChange}
+                                                error={!!validationErrors["basicDetails.introductoryParagraph"]}
+                                                helperText={validationErrors["basicDetails.introductoryParagraph"]}
+                                            />
+                                        </div>
                                     </div>
-                                ))}
+                                </div>
 
-                                <Button startIcon={<AddIcon />} onClick={() => handleAddItem("education", { institution: "", degreeName: "", endDate: "" })}>
-                                    Add Education
-                                </Button>
-                            </AccordionDetails>
-                        </Accordion>
-
-                        {/* Experience */}
-                        <Accordion expanded={expanded === "experience"} onChange={handleAccordionChange("experience")}>
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Typography variant="h6">Experience</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                {(formData.data.experience || []).map((exp, index) => {
-                                    return (
-                                        <div key={index} className="mb-4 p-4 border rounded relative">
-                                            <IconButton
-                                                size="small"
-                                                className="absolute top-2 right-2"
-                                                onClick={() => handleRemoveItem("experience", index)}
-                                            >
-                                                <DeleteIcon />
-                                            </IconButton>
-
-                                            <Grid container spacing={2}>
-                                                <Grid item xs={12}>
-                                                    <TextField
-                                                        fullWidth
-                                                        label="Company / Organization"
-                                                        value={exp.organizationName || ""}
-                                                        onChange={(e) => handleArrayChange("experience", index, "organizationName", e.target.value)}
-                                                        error={!!validationErrors[`experience.${index}.organizationName`]}
-                                                        helperText={validationErrors[`experience.${index}.organizationName`]}
-                                                    />
-                                                </Grid>
-
-                                                <Grid item xs={6}>
-                                                    <TextField
-                                                        fullWidth
-                                                        label="Position"
-                                                        value={exp.position || ""}
-                                                        onChange={(e) => handleArrayChange("experience", index, "position", e.target.value)}
-                                                        error={!!validationErrors[`experience.${index}.position`]}
-                                                        helperText={validationErrors[`experience.${index}.position`]}
-                                                    />
-                                                </Grid>
-
-                                                <Grid item xs={6}>
-                                                    <TextField
-                                                        fullWidth
-                                                        label="Duration"
-                                                        value={exp.duration || ""}
-                                                        onChange={(e) => handleArrayChange("experience", index, "duration", e.target.value)}
-                                                        error={!!validationErrors[`experience.${index}.duration`]}
-                                                        helperText={validationErrors[`experience.${index}.duration`]}
-                                                    />
-                                                </Grid>
-                                            </Grid>
-                                        </div>
-                                    )
-                                })}
-
-                                <Button startIcon={<AddIcon />} onClick={() => handleAddItem("experience", { organizationName: "", position: "", duration: "" })}>
-                                    Add Experience
-                                </Button>
-                            </AccordionDetails>
-                        </Accordion>
-
-                        {/* Projects (NEW) */}
-                        <Accordion expanded={expanded === "projects"} onChange={handleAccordionChange("projects")}>
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Typography variant="h6">Projects</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                {(formData.data.projects || []).map((project, index) => {
-                                    console.log("2222222222222222222222222222", project);
-
-                                    return (
-                                        <div key={index} className="mb-4 p-4 border rounded relative">
-                                            <IconButton
-                                                size="small"
-                                                className="absolute top-2 right-2"
-                                                onClick={() => handleRemoveItem("projects", index)}
-                                            >
-                                                <DeleteIcon />
-                                            </IconButton>
-
-                                            <Grid container spacing={2}>
-                                                <Grid item xs={12}>
-                                                    <TextField
-                                                        fullWidth
-                                                        label="Project Title"
-                                                        value={project.projectTitle || ""}
-                                                        onChange={(e) => handleArrayChange("projects", index, "projectTitle", e.target.value)}
-                                                        error={!!validationErrors[`projects.${index}.projectTitle`]}
-                                                        helperText={validationErrors[`projects.${index}.projectTitle`]}
-                                                    />
-                                                </Grid>
-
-                                                <Grid item xs={12} sm={6}>
-                                                    <TextField
-                                                        fullWidth
-                                                        label="Technologies (comma separated)"
-                                                        value={project.technologies || ""}
-                                                        onChange={(e) => handleArrayChange("projects", index, "technologies", e.target.value)}
-                                                        error={!!validationErrors[`projects.${index}.technologies`]}
-                                                        helperText={validationErrors[`projects.${index}.technologies`]}
-                                                    />
-                                                </Grid>
-
-                                                <Grid item xs={12} sm={6}>
-                                                    <TextField
-                                                        fullWidth
-                                                        label="Duration"
-                                                        value={project.duration || ""}
-                                                        onChange={(e) => handleArrayChange("projects", index, "duration", e.target.value)}
-                                                        error={!!validationErrors[`projects.${index}.duration`]}
-                                                        helperText={validationErrors[`projects.${index}.duration`]}
-                                                    />
-                                                </Grid>
-
-                                                <Grid item xs={12}>
-                                                    <TextField
-                                                        fullWidth
-                                                        multiline
-                                                        rows={3}
-                                                        label="Project Description"
-                                                        value={project.description || ""}
-                                                        onChange={(e) => handleArrayChange("projects", index, "description", e.target.value)}
-                                                        error={!!validationErrors[`projects.${index}.description`]}
-                                                        helperText={validationErrors[`projects.${index}.description`]}
-                                                    />
-                                                </Grid>
-                                            </Grid>
-                                        </div>
-                                    )
-                                })}
-
-                                <Button
-                                    startIcon={<AddIcon />}
-                                    onClick={() =>
-                                        handleAddItem("projects", { projectTitle: "", technologies: "", duration: "", description: "" })
-                                    }
+                                {/* Education */}
+                                <Accordion
+                                    elevation={0}
+                                    className="border rounded-lg overflow-hidden"
+                                    expanded={expanded === "education"}
+                                    onChange={handleAccordionChange("education")}
                                 >
-                                    Add Project
-                                </Button>
-                            </AccordionDetails>
-                        </Accordion>
+                                    <AccordionSummary
+                                        expandIcon={<ExpandMoreIcon />}
+                                        className="bg-gray-50 hover:bg-gray-100 transition-colors"
+                                    >
+                                        <Typography variant="subtitle1" className="font-bold text-gray-800">Education</Typography>
+                                    </AccordionSummary>
+                                    <AccordionDetails className="p-6">
+                                        {(formData.data.education || []).map((edu, index) => (
+                                            <div key={index} className="mb-4 p-4 border rounded relative bg-white">
+                                                <IconButton
+                                                    size="small"
+                                                    className="absolute top-2 right-2"
+                                                    onClick={() => handleRemoveItem("education", index)}
+                                                >
+                                                    <DeleteIcon />
+                                                </IconButton>
 
-                        {/* Skills */}
-                        <Accordion expanded={expanded === "skills"} onChange={handleAccordionChange("skills")}>
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Typography variant="h6">Skills</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                {(formData.data.skills || []).map((skill, index) => (
-                                    <div key={index} className="flex gap-2 mb-2 items-center">
-                                        <TextField
-                                            fullWidth
-                                            label="Skill Name"
-                                            value={skill.skillName || ""}
-                                            onChange={(e) => handleArrayChange("skills", index, "skillName", e.target.value)}
-                                            error={!!validationErrors[`skills.${index}.skillName`]}
-                                            helperText={validationErrors[`skills.${index}.skillName`]}
-                                        />
-                                        <IconButton onClick={() => handleRemoveItem("skills", index)}>
-                                            <DeleteIcon />
-                                        </IconButton>
-                                    </div>
-                                ))}
-                                <Button startIcon={<AddIcon />} onClick={() => handleAddItem("skills", { skillName: "" })}>
-                                    Add Skill
-                                </Button>
-                            </AccordionDetails>
-                        </Accordion>
-
-                        {/* Social Profiles (NEW via Requirement) */}
-                        <Accordion expanded={expanded === "socialProfiles"} onChange={handleAccordionChange("socialProfiles")}>
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Typography variant="h6">Social Profiles</Typography>
-                            </AccordionSummary>
-                            <AccordionDetails>
-                                {(formData.data.socialProfiles || []).map((profile, index) => (
-                                    <div key={index} className="flex flex-col sm:flex-row gap-2 mb-4 p-4 border rounded relative">
-                                        <IconButton
-                                            size="small"
-                                            className="absolute top-2 right-2 sm:static sm:order-last"
-                                            onClick={() => handleRemoveItem("socialProfiles", index)}
-                                        >
-                                            <DeleteIcon />
-                                        </IconButton>
-                                        <TextField
-                                            fullWidth
-                                            label="Platform (e.g. LinkedIn)"
-                                            value={profile.platformName || ""}
-                                            onChange={(e) => handleArrayChange("socialProfiles", index, "platformName", e.target.value)}
-                                            error={!!validationErrors[`socialProfiles.${index}.platformName`]}
-                                            helperText={validationErrors[`socialProfiles.${index}.platformName`]}
-                                        />
-                                        <TextField
-                                            fullWidth
-                                            label="Profile Link"
-                                            value={profile.profileLink || ""}
-                                            onChange={(e) => handleArrayChange("socialProfiles", index, "profileLink", e.target.value)}
-                                            error={!!validationErrors[`socialProfiles.${index}.profileLink`]}
-                                            helperText={validationErrors[`socialProfiles.${index}.profileLink`]}
-                                        />
-                                    </div>
-                                ))}
-                                <Button startIcon={<AddIcon />} onClick={() => handleAddItem("socialProfiles", { platformName: "", profileLink: "" })}>
-                                    Add Social Profile
-                                </Button>
-                            </AccordionDetails>
-                        </Accordion>
-                    </Grid>
-
-                    {/* Preview column */}
-                    <Grid
-                        item
-                        xs={12}
-                        md={6}
-                        sx={{
-                            '@media (min-width: 768px)': {
-                                flexBasis: '50%',
-                                maxWidth: '50%'
-                            }
-                        }}
-                    >
-                        <Paper className="p-4 h-full w-full">
-                            <Typography variant="h6" className="mb-4">
-                                Live Preview
-                            </Typography>
-
-                            <div className="w-full border rounded max-h-[60vh] md:max-h-[calc(100vh-200px)] overflow-auto bg-white shadow-inner">
-                                {currentCV?.layoutId?.slug === 'modern' || currentCV?.layoutId?.columns === 2 ? (
-                                    <ModernCVRenderer cvData={formData.data} />
-                                ) : (
-                                    <div className="p-4">
-                                        {/* Header / Basic */}
-                                        <Box className="text-center mb-6">
-                                            <Typography variant="h4" className="font-bold">
-                                                {formData.data.basicDetails.name || "Your Name"}
-                                            </Typography>
-                                            <Typography variant="body1">
-                                                {formData.data.basicDetails.email || ""}{" "}
-                                                {formData.data.basicDetails.phone ? `| ${formData.data.basicDetails.phone} ` : ""}
-                                            </Typography>
-                                            {formData.data.basicDetails.address && (
-                                                <Typography variant="body2">{formData.data.basicDetails.address}</Typography>
-                                            )}
-                                        </Box>
-
-                                        {/* Summary */}
-                                        {formData.data.basicDetails.introductoryParagraph && (
-                                            <div className="mb-6">
-                                                <Typography variant="h6" className="border-b mb-2">
-                                                    Summary
-                                                </Typography>
-                                                <Typography variant="body2">{formData.data.basicDetails.introductoryParagraph}</Typography>
-                                            </div>
-                                        )}
-
-                                        {/* Experience */}
-                                        {formData.data.experience && formData.data.experience.length > 0 && (
-                                            <div className="mb-6">
-                                                <Typography variant="h6" className="border-b mb-2">
-                                                    Experience
-                                                </Typography>
-                                                {formData.data.experience.map((exp, i) => (
-                                                    <div key={i} className="mb-4">
-                                                        <Typography variant="subtitle1" className="font-bold">
-                                                            {exp.position || "Position"}
-                                                        </Typography>
-                                                        <Typography variant="subtitle2">
-                                                            {exp.organizationName || ""} {exp.duration ? `| ${exp.duration} ` : ""}
-                                                        </Typography>
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <div className="md:col-span-2">
+                                                        <TextField
+                                                            fullWidth
+                                                            label="Institution"
+                                                            value={edu.institution || ""}
+                                                            onChange={(e) => handleArrayChange("education", index, "institution", e.target.value)}
+                                                            error={!!validationErrors[`education.${index}.institution`]}
+                                                            helperText={validationErrors[`education.${index}.institution`]}
+                                                        />
                                                     </div>
-                                                ))}
-                                            </div>
-                                        )}
 
-                                        {/* Education */}
-                                        {formData.data.education && formData.data.education.length > 0 && (
-                                            <div className="mb-6">
-                                                <Typography variant="h6" className="border-b mb-2">
-                                                    Education
-                                                </Typography>
-                                                {formData.data.education.map((edu, i) => (
-                                                    <div key={i} className="mb-4">
-                                                        <Typography variant="subtitle1" className="font-bold">
-                                                            {edu.institution || "Institution"}
-                                                        </Typography>
-                                                        <Typography variant="subtitle2">{edu.degreeName || ""}</Typography>
-                                                        {edu.endDate && <Typography variant="body2">{edu.endDate}</Typography>}
+                                                    <div>
+                                                        <TextField
+                                                            fullWidth
+                                                            label="Degree"
+                                                            value={edu.degreeName || ""}
+                                                            onChange={(e) => handleArrayChange("education", index, "degreeName", e.target.value)}
+                                                            error={!!validationErrors[`education.${index}.degreeName`]}
+                                                            helperText={validationErrors[`education.${index}.degreeName`]}
+                                                        />
                                                     </div>
-                                                ))}
-                                            </div>
-                                        )}
 
-                                        {/* Projects */}
-                                        {formData.data.projects && formData.data.projects.length > 0 && (
-                                            <div className="mb-6">
-                                                <Typography variant="h6" className="border-b mb-2">
-                                                    Projects
-                                                </Typography>
-                                                {formData.data.projects.map((p, i) => (
-                                                    <div key={i} className="mb-4">
-                                                        <Typography variant="subtitle1" className="font-bold">
-                                                            {p.projectTitle || "Project Title"}
-                                                        </Typography>
-                                                        <Typography variant="subtitle2">
-                                                            {p.technologies ? p.technologies : ""}
-                                                            {p.duration ? ` | ${p.duration} ` : ""}
-                                                        </Typography>
-                                                        {p.description && <Typography variant="body2">{p.description}</Typography>}
+                                                    <div>
+                                                        <TextField
+                                                            fullWidth
+                                                            label="Year / End Date"
+                                                            value={edu.endDate || ""}
+                                                            onChange={(e) => handleArrayChange("education", index, "endDate", e.target.value)}
+                                                            error={!!validationErrors[`education.${index}.endDate`]}
+                                                            helperText={validationErrors[`education.${index}.endDate`]}
+                                                        />
                                                     </div>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        {/* Skills */}
-                                        {formData.data.skills && formData.data.skills.length > 0 && (
-                                            <div className="mb-6">
-                                                <Typography variant="h6" className="border-b mb-2">
-                                                    Skills
-                                                </Typography>
-                                                <div className="flex flex-wrap gap-2">
-                                                    {formData.data.skills.map((skill, i) => (
-                                                        <span key={i} className="bg-gray-200 px-2 py-1 rounded text-sm">
-                                                            {skill.skillName}
-                                                        </span>
-                                                    ))}
                                                 </div>
                                             </div>
-                                        )}
+                                        ))}
 
-                                        {/* Social Profiles */}
-                                        {formData.data.socialProfiles && formData.data.socialProfiles.length > 0 && (
-                                            <div className="mb-6">
-                                                <Typography variant="h6" className="border-b mb-2">
-                                                    Social Profiles
-                                                </Typography>
-                                                <div className="flex flex-wrap gap-4">
-                                                    {formData.data.socialProfiles.map((profile, i) => (
-                                                        <div key={i} className="flex flex-col">
-                                                            <Typography variant="subtitle2" className="font-bold">
-                                                                {profile.platformName}
-                                                            </Typography>
-                                                            {profile.profileLink && (
-                                                                <a
-                                                                    href={profile.profileLink}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="text-blue-600 text-sm hover:underline"
-                                                                >
-                                                                    {profile.profileLink}
-                                                                </a>
-                                                            )}
+                                        <Button startIcon={<AddIcon />} onClick={() => handleAddItem("education", { institution: "", degreeName: "", endDate: "" })}>
+                                            Add Education
+                                        </Button>
+                                    </AccordionDetails>
+                                </Accordion>
+
+                                {/* Experience */}
+                                <Accordion
+                                    elevation={0}
+                                    className="border rounded-lg overflow-hidden"
+                                    expanded={expanded === "experience"}
+                                    onChange={handleAccordionChange("experience")}
+                                >
+                                    <AccordionSummary
+                                        expandIcon={<ExpandMoreIcon />}
+                                        className="bg-gray-50 hover:bg-gray-100 transition-colors"
+                                    >
+                                        <Typography variant="subtitle1" className="font-bold text-gray-800">Experience</Typography>
+                                    </AccordionSummary>
+                                    <AccordionDetails className="p-6">
+                                        {(formData.data.experience || []).map((exp, index) => {
+                                            return (
+                                                <div key={index} className="mb-4 p-4 border rounded relative bg-white">
+                                                    <IconButton
+                                                        size="small"
+                                                        className="absolute top-2 right-2"
+                                                        onClick={() => handleRemoveItem("experience", index)}
+                                                    >
+                                                        <DeleteIcon />
+                                                    </IconButton>
+
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                        <div className="md:col-span-2">
+                                                            <TextField
+                                                                fullWidth
+                                                                label="Company / Organization"
+                                                                value={exp.organizationName || ""}
+                                                                onChange={(e) => handleArrayChange("experience", index, "organizationName", e.target.value)}
+                                                                error={!!validationErrors[`experience.${index}.organizationName`]}
+                                                                helperText={validationErrors[`experience.${index}.organizationName`]}
+                                                            />
                                                         </div>
-                                                    ))}
+
+                                                        <div>
+                                                            <TextField
+                                                                fullWidth
+                                                                label="Position"
+                                                                value={exp.position || ""}
+                                                                onChange={(e) => handleArrayChange("experience", index, "position", e.target.value)}
+                                                                error={!!validationErrors[`experience.${index}.position`]}
+                                                                helperText={validationErrors[`experience.${index}.position`]}
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <TextField
+                                                                fullWidth
+                                                                label="Duration"
+                                                                value={exp.duration || ""}
+                                                                onChange={(e) => handleArrayChange("experience", index, "duration", e.target.value)}
+                                                                error={!!validationErrors[`experience.${index}.duration`]}
+                                                                helperText={validationErrors[`experience.${index}.duration`]}
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </div>
+                                            )
+                                        })}
+
+                                        <Button startIcon={<AddIcon />} onClick={() => handleAddItem("experience", { organizationName: "", position: "", duration: "" })}>
+                                            Add Experience
+                                        </Button>
+                                    </AccordionDetails>
+                                </Accordion>
+
+                                {/* Projects (NEW) */}
+                                <Accordion
+                                    elevation={0}
+                                    className="border rounded-lg overflow-hidden"
+                                    expanded={expanded === "projects"}
+                                    onChange={handleAccordionChange("projects")}
+                                >
+                                    <AccordionSummary
+                                        expandIcon={<ExpandMoreIcon />}
+                                        className="bg-gray-50 hover:bg-gray-100 transition-colors"
+                                    >
+                                        <Typography variant="subtitle1" className="font-bold text-gray-800">Projects</Typography>
+                                    </AccordionSummary>
+                                    <AccordionDetails className="p-6">
+                                        {(formData.data.projects || []).map((project, index) => {
+                                            return (
+                                                <div key={index} className="mb-4 p-4 border rounded relative bg-white">
+                                                    <IconButton
+                                                        size="small"
+                                                        className="absolute top-2 right-2"
+                                                        onClick={() => handleRemoveItem("projects", index)}
+                                                    >
+                                                        <DeleteIcon />
+                                                    </IconButton>
+
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                        <div className="md:col-span-2">
+                                                            <TextField
+                                                                fullWidth
+                                                                label="Project Title"
+                                                                value={project.projectTitle || ""}
+                                                                onChange={(e) => handleArrayChange("projects", index, "projectTitle", e.target.value)}
+                                                                error={!!validationErrors[`projects.${index}.projectTitle`]}
+                                                                helperText={validationErrors[`projects.${index}.projectTitle`]}
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <TextField
+                                                                fullWidth
+                                                                label="Technologies (comma separated)"
+                                                                value={project.technologies || ""}
+                                                                onChange={(e) => handleArrayChange("projects", index, "technologies", e.target.value)}
+                                                                error={!!validationErrors[`projects.${index}.technologies`]}
+                                                                helperText={validationErrors[`projects.${index}.technologies`]}
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <TextField
+                                                                fullWidth
+                                                                label="Duration"
+                                                                value={project.duration || ""}
+                                                                onChange={(e) => handleArrayChange("projects", index, "duration", e.target.value)}
+                                                                error={!!validationErrors[`projects.${index}.duration`]}
+                                                                helperText={validationErrors[`projects.${index}.duration`]}
+                                                            />
+                                                        </div>
+
+                                                        <div className="md:col-span-2">
+                                                            <TextField
+                                                                fullWidth
+                                                                multiline
+                                                                rows={3}
+                                                                label="Project Description"
+                                                                value={project.description || ""}
+                                                                onChange={(e) => handleArrayChange("projects", index, "description", e.target.value)}
+                                                                error={!!validationErrors[`projects.${index}.description`]}
+                                                                helperText={validationErrors[`projects.${index}.description`]}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+
+                                        <Button
+                                            startIcon={<AddIcon />}
+                                            onClick={() =>
+                                                handleAddItem("projects", { projectTitle: "", technologies: "", duration: "", description: "" })
+                                            }
+                                        >
+                                            Add Project
+                                        </Button>
+                                    </AccordionDetails>
+                                </Accordion>
+
+                                {/* Skills */}
+                                <Accordion
+                                    elevation={0}
+                                    className="border rounded-lg overflow-hidden"
+                                    expanded={expanded === "skills"}
+                                    onChange={handleAccordionChange("skills")}
+                                >
+                                    <AccordionSummary
+                                        expandIcon={<ExpandMoreIcon />}
+                                        className="bg-gray-50 hover:bg-gray-100 transition-colors"
+                                    >
+                                        <Typography variant="subtitle1" className="font-bold text-gray-800">Skills</Typography>
+                                    </AccordionSummary>
+                                    <AccordionDetails className="p-6">
+                                        {(formData.data.skills || []).map((skill, index) => (
+                                            <div key={index} className="flex gap-2 mb-2 items-center">
+                                                <TextField
+                                                    fullWidth
+                                                    label="Skill Name"
+                                                    value={skill.skillName || ""}
+                                                    onChange={(e) => handleArrayChange("skills", index, "skillName", e.target.value)}
+                                                    error={!!validationErrors[`skills.${index}.skillName`]}
+                                                    helperText={validationErrors[`skills.${index}.skillName`]}
+                                                />
+                                                <IconButton onClick={() => handleRemoveItem("skills", index)}>
+                                                    <DeleteIcon />
+                                                </IconButton>
                                             </div>
-                                        )}
-                                    </div>
-                                )}
+                                        ))}
+                                        <Button startIcon={<AddIcon />} onClick={() => handleAddItem("skills", { skillName: "" })}>
+                                            Add Skill
+                                        </Button>
+                                    </AccordionDetails>
+                                </Accordion>
+
+                                {/* Social Profiles (NEW via Requirement) */}
+                                <Accordion
+                                    elevation={0}
+                                    className="border rounded-lg overflow-hidden"
+                                    expanded={expanded === "socialProfiles"}
+                                    onChange={handleAccordionChange("socialProfiles")}
+                                >
+                                    <AccordionSummary
+                                        expandIcon={<ExpandMoreIcon />}
+                                        className="bg-gray-50 hover:bg-gray-100 transition-colors"
+                                    >
+                                        <Typography variant="subtitle1" className="font-bold text-gray-800">Social Profiles</Typography>
+                                    </AccordionSummary>
+                                    <AccordionDetails className="p-6">
+                                        {(formData.data.socialProfiles || []).map((profile, index) => (
+                                            <div key={index} className="flex flex-col sm:flex-row gap-4 mb-4 p-4 border rounded relative bg-white">
+                                                <IconButton
+                                                    size="small"
+                                                    className="absolute top-2 right-2 sm:static sm:order-last"
+                                                    onClick={() => handleRemoveItem("socialProfiles", index)}
+                                                >
+                                                    <DeleteIcon />
+                                                </IconButton>
+                                                <TextField
+                                                    fullWidth
+                                                    label="Platform (e.g. LinkedIn)"
+                                                    value={profile.platformName || ""}
+                                                    onChange={(e) => handleArrayChange("socialProfiles", index, "platformName", e.target.value)}
+                                                    error={!!validationErrors[`socialProfiles.${index}.platformName`]}
+                                                    helperText={validationErrors[`socialProfiles.${index}.platformName`]}
+                                                />
+                                                <TextField
+                                                    fullWidth
+                                                    label="Profile Link"
+                                                    value={profile.profileLink || ""}
+                                                    onChange={(e) => handleArrayChange("socialProfiles", index, "profileLink", e.target.value)}
+                                                    error={!!validationErrors[`socialProfiles.${index}.profileLink`]}
+                                                    helperText={validationErrors[`socialProfiles.${index}.profileLink`]}
+                                                />
+                                            </div>
+                                        ))}
+                                        <Button startIcon={<AddIcon />} onClick={() => handleAddItem("socialProfiles", { platformName: "", profileLink: "" })}>
+                                            Add Social Profile
+                                        </Button>
+                                    </AccordionDetails>
+                                </Accordion>
                             </div>
-                        </Paper>
-                    </Grid>
-                </Grid>
-            </div>
+                        </div>
+
+                        {/* Preview column - Fixed on Right on Desktop */}
+                        <div className="lg:col-span-6 xl:col-span-6">
+                            <div className="sticky top-[100px] h-[calc(100vh-120px)] flex flex-col">
+                                <div className="border rounded-lg overflow-hidden flex flex-col h-full bg-white shadow-sm">
+                                    <div className="p-4 border-b flex justify-between items-center bg-gray-50">
+                                        <h6 className="text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                            Live Preview
+                                        </h6>
+                                        <div className="flex gap-1">
+                                            <div className="w-2 h-2 rounded-full bg-red-400" />
+                                            <div className="w-2 h-2 rounded-full bg-yellow-400" />
+                                            <div className="w-2 h-2 rounded-full bg-green-400" />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex-grow overflow-auto p-4 md:p-6 bg-gray-100">
+                                        <div className="shadow-2xl bg-white mx-auto overflow-hidden origin-top transition-transform duration-300">
+                                            {currentCV?.layoutId?.slug === 'modern' || currentCV?.layoutId?.columns === 2 ? (
+                                                <ModernCVRenderer cvData={formData.data} />
+                                            ) : (
+                                                <div className="p-4">
+                                                    {/* Header / Basic */}
+                                                    <div className="text-center mb-6">
+                                                        <h4 className="text-3xl font-bold">
+                                                            {formData.data.basicDetails.name || "Your Name"}
+                                                        </h4>
+                                                        <p className="text-base text-gray-600">
+                                                            {formData.data.basicDetails.email || ""}{" "}
+                                                            {formData.data.basicDetails.phone ? `| ${formData.data.basicDetails.phone} ` : ""}
+                                                        </p>
+                                                        {formData.data.basicDetails.address && (
+                                                            <p className="text-sm text-gray-500">{formData.data.basicDetails.address}</p>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Summary */}
+                                                    {formData.data.basicDetails.introductoryParagraph && (
+                                                        <div className="mb-6">
+                                                            <h6 className="border-b mb-2 text-lg font-semibold">
+                                                                Summary
+                                                            </h6>
+                                                            <p className="text-sm text-gray-700">{formData.data.basicDetails.introductoryParagraph}</p>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Experience */}
+                                                    {formData.data.experience && formData.data.experience.length > 0 && (
+                                                        <div className="mb-6">
+                                                            <h6 className="border-b mb-2 text-lg font-semibold">
+                                                                Experience
+                                                            </h6>
+                                                            {formData.data.experience.map((exp, i) => (
+                                                                <div key={i} className="mb-4">
+                                                                    <p className="font-bold text-gray-800">
+                                                                        {exp.position || "Position"}
+                                                                    </p>
+                                                                    <p className="text-sm text-gray-600">
+                                                                        {exp.organizationName || ""} {exp.duration ? `| ${exp.duration} ` : ""}
+                                                                    </p>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Education */}
+                                                    {formData.data.education && formData.data.education.length > 0 && (
+                                                        <div className="mb-6">
+                                                            <h6 className="border-b mb-2 text-lg font-semibold">
+                                                                Education
+                                                            </h6>
+                                                            {formData.data.education.map((edu, i) => (
+                                                                <div key={i} className="mb-4">
+                                                                    <p className="font-bold text-gray-800">
+                                                                        {edu.institution || "Institution"}
+                                                                    </p>
+                                                                    <p className="text-sm text-gray-600">{edu.degreeName || ""}</p>
+                                                                    {edu.endDate && <p className="text-xs text-gray-500">{edu.endDate}</p>}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Projects */}
+                                                    {formData.data.projects && formData.data.projects.length > 0 && (
+                                                        <div className="mb-6">
+                                                            <h6 className="border-b mb-2 text-lg font-semibold">
+                                                                Projects
+                                                            </h6>
+                                                            {formData.data.projects.map((p, i) => (
+                                                                <div key={i} className="mb-4">
+                                                                    <p className="font-bold text-gray-800">
+                                                                        {p.projectTitle || "Project Title"}
+                                                                    </p>
+                                                                    <p className="text-sm text-gray-600">
+                                                                        {p.technologies ? p.technologies : ""}
+                                                                        {p.duration ? ` | ${p.duration} ` : ""}
+                                                                    </p>
+                                                                    {p.description && <p className="text-sm text-gray-700 mt-1">{p.description}</p>}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {/* Skills */}
+                                                    {formData.data.skills && formData.data.skills.length > 0 && (
+                                                        <div className="mb-6">
+                                                            <h6 className="border-b mb-2 text-lg font-semibold">
+                                                                Skills
+                                                            </h6>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {formData.data.skills.map((skill, i) => (
+                                                                    <span key={i} className="bg-gray-200 px-2 py-1 rounded text-xs text-gray-700">
+                                                                        {skill.skillName}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Social Profiles */}
+                                                    {formData.data.socialProfiles && formData.data.socialProfiles.length > 0 && (
+                                                        <div className="mb-6">
+                                                            <h6 className="border-b mb-2 text-lg font-semibold">
+                                                                Social Profiles
+                                                            </h6>
+                                                            <div className="flex flex-wrap gap-4">
+                                                                {formData.data.socialProfiles.map((profile, i) => (
+                                                                    <div key={i} className="flex flex-col">
+                                                                        <p className="font-bold text-sm text-gray-800">
+                                                                            {profile.platformName}
+                                                                        </p>
+                                                                        {profile.profileLink && (
+                                                                            <a
+                                                                                href={profile.profileLink}
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                className="text-blue-600 text-xs hover:underline"
+                                                                            >
+                                                                                {profile.profileLink}
+                                                                            </a>
+                                                                        )}
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </Box>
         </>
     );
 };

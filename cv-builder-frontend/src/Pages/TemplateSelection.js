@@ -15,6 +15,7 @@ import {
 import Navbar from "./Navbar";
 import { fetchTemplates } from "../Redux/features/template/templateThunks";
 import { createCV } from "../Redux/features/cv/cvThunks";
+import { showNotification } from "../Redux/slices/uiSlice";
 
 const TemplateSelection = () => {
     const dispatch = useDispatch();
@@ -41,7 +42,10 @@ const TemplateSelection = () => {
                 navigate(`/editor/${newCV._id || newCV.id}`);
             } else {
                 // Error handled by redux state usually, or prompt here
-                alert("Failed to create CV: " + (resultAction.payload || "Unknown error"));
+                dispatch(showNotification({
+                    message: "Failed to create CV: " + (resultAction.payload || "Unknown error"),
+                    severity: 'error'
+                }));
             }
         } catch (err) {
             console.error("Failed to select template:", err);

@@ -63,11 +63,20 @@ const ModernCVRenderer = ({ cvData }) => {
             >
                 {/* Header: Large Name in Sidebar */}
                 <Box className="p-8 pt-16 pb-12">
-                    <Typography variant="h3" className="font-bold text-white leading-tight uppercase tracking-tighter" style={{ fontSize: "2.5rem" }}>
+                    <Typography
+                        variant="h3"
+                        className="font-bold text-white leading-tight uppercase tracking-tighter"
+                        style={{
+                            fontSize: "2.5rem",
+                            wordBreak: 'break-word',
+                            borderLeft: '4px solid #fff',
+                            paddingLeft: '16px'
+                        }}
+                    >
                         {basicDetails.name?.split(' ').map((part, i) => (
-                            <React.Fragment key={i}>
-                                {part}<br />
-                            </React.Fragment>
+                            <div key={i}>
+                                {part}
+                            </div>
                         ))}
                     </Typography>
                 </Box>

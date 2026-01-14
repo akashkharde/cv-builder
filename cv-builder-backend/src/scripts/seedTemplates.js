@@ -50,46 +50,46 @@ async function run() {
         createdAt: now,
         updatedAt: now,
       },
-      {
-        name: "Modern",
-        slug: "modern",
-        description: "Minimal modern layout with emphasis on experience.",
-        previewImageUrl: "https://cdn-images.zety.com/pages/two-column-resume-ztus-cta-02.webp",
-        layoutStructure: {
-          columns: 2,
-          left: ["basicDetails", "skills", "socialProfiles"],
-          right: ["basicDetails", "experience", "education", "projects"]
-        },
-        defaultTheme: {
-          fontFamily: "Poppins",
-          fontSizes: { heading: 20, body: 15 },
-          colors: { primary: "#111827", text: "#1f2937", background: "#fff" },
-          spacing: { sectionGap: 10 },
-        },
-        isPremium: true,
-        tags: ["modern", "two-column", "minimal"],
-        assets: [],
-        isActive: true,
-        versions: [
-          {
-            versionNumber: 1,
-            layoutStructure: {
-              columns: 2,
-              left: ["basicDetails", "skills", "socialProfiles"],
-              right: ["basicDetails", "experience", "education", "projects"]
-            },
-            defaultTheme: {
-              fontFamily: "Poppins",
-              fontSizes: { heading: 20, body: 15 },
-              colors: { primary: "#111827", text: "#1f2937", background: "#fff" },
-            },
-            previewImageUrl: "https://cdn-images.zety.com/pages/two-column-resume-ztus-cta-02.webp",
-            createdAt: now,
-          },
-        ],
-        createdAt: now,
-        updatedAt: now,
-      },
+      // {
+      //   name: "Modern",
+      //   slug: "modern",
+      //   description: "Minimal modern layout with emphasis on experience.",
+      //   previewImageUrl: "https://cdn-images.zety.com/pages/two-column-resume-ztus-cta-02.webp",
+      //   layoutStructure: {
+      //     columns: 2,
+      //     left: ["basicDetails", "skills", "socialProfiles"],
+      //     right: ["basicDetails", "experience", "education", "projects"]
+      //   },
+      //   defaultTheme: {
+      //     fontFamily: "Poppins",
+      //     fontSizes: { heading: 20, body: 15 },
+      //     colors: { primary: "#111827", text: "#1f2937", background: "#fff" },
+      //     spacing: { sectionGap: 10 },
+      //   },
+      //   isPremium: true,
+      //   tags: ["modern", "two-column", "minimal"],
+      //   assets: [],
+      //   isActive: true,
+      //   versions: [
+      //     {
+      //       versionNumber: 1,
+      //       layoutStructure: {
+      //         columns: 2,
+      //         left: ["basicDetails", "skills", "socialProfiles"],
+      //         right: ["basicDetails", "experience", "education", "projects"]
+      //       },
+      //       defaultTheme: {
+      //         fontFamily: "Poppins",
+      //         fontSizes: { heading: 20, body: 15 },
+      //         colors: { primary: "#111827", text: "#1f2937", background: "#fff" },
+      //       },
+      //       previewImageUrl: "https://cdn-images.zety.com/pages/two-column-resume-ztus-cta-02.webp",
+      //       createdAt: now,
+      //     },
+      //   ],
+      //   createdAt: now,
+      //   updatedAt: now,
+      // },
     ];
 
     const result = await templatesCollection.insertMany(templates);

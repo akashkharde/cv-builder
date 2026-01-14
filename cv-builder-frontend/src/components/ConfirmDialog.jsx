@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSelector, useDispatch } from 'react-redux';
 import {
     Dialog,
     DialogTitle,
@@ -9,12 +10,26 @@ import {
     Box,
 } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { hideConfirmDialog } from '../Redux/slices/uiSlice';
 
-const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, confirmText = "Yes", cancelText = "No" }) => {
+const ConfirmDialog = () => {
+    const dispatch = useDispatch();
+    const { confirmDialog } = useSelector((state) => state.ui);
+    const { open, title, message, onConfirm, confirmText, cancelText } = confirmDialog;
+
+    const handleConfirm = () => {
+        if (onConfirm) onConfirm();
+        dispatch(hideConfirmDialog());
+    };
+
+    const handleCancel = () => {
+        dispatch(hideConfirmDialog());
+    };
+
     return (
         <Dialog
             open={open}
-            onClose={onCancel}
+            onClose={handleCancel}
             PaperProps={{
                 sx: {
                     borderRadius: 2,
@@ -38,7 +53,7 @@ const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, confirmText 
             </DialogContent>
             <DialogActions sx={{ padding: 2, gap: 1 }}>
                 <Button
-                    onClick={onCancel}
+                    onClick={handleCancel}
                     variant="outlined"
                     color="inherit"
                     sx={{ borderRadius: 2, px: 3 }}
@@ -46,7 +61,7 @@ const ConfirmDialog = ({ open, title, message, onConfirm, onCancel, confirmText 
                     {cancelText}
                 </Button>
                 <Button
-                    onClick={onConfirm}
+                    onClick={handleConfirm}
                     variant="contained"
                     color="error"
                     sx={{ borderRadius: 2, px: 3, boxShadow: 3 }}

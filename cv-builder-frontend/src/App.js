@@ -13,6 +13,8 @@ import Dashboard from "./Pages/Dashboard";
 import TemplateSelection from "./Pages/TemplateSelection";
 import CVEditor from "./Pages/CVEditor";
 import CVPreview from "./Pages/CVPreview";
+import Notification from "./components/Notification";
+import ConfirmDialog from "./components/ConfirmDialog";
 
 
 function App() {
@@ -31,25 +33,29 @@ function App() {
     );
   }
   return (
-    <Routes>
-      {/* Public routes */}
-      <Route element={<PublicRoute />}>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-      </Route>
+    <>
+      <ConfirmDialog /> { /* Wait, I named it ConfirmDialog in import */}
+      <Notification />
+      <Routes>
+        {/* Public routes */}
+        <Route element={<PublicRoute />}>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+        </Route>
 
-      {/* Protected routes */}
-      <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/templates" element={<TemplateSelection />} />
-        <Route path="/editor/:id" element={<CVEditor />} />
-        <Route path="/preview/:id" element={<CVPreview />} />
-      </Route>
+        {/* Protected routes */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/templates" element={<TemplateSelection />} />
+          <Route path="/editor/:id" element={<CVEditor />} />
+          <Route path="/preview/:id" element={<CVPreview />} />
+        </Route>
 
 
-      {/* 404 Not Found */}
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        {/* 404 Not Found */}
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
   );
 }
 

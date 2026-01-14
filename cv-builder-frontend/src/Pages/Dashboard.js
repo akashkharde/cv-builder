@@ -12,8 +12,6 @@ import {
 } from "@mui/material";
 
 import EditIcon from "@mui/icons-material/Edit";
-import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
-import ShareIcon from "@mui/icons-material/Share";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 
 import { useNavigate } from "react-router-dom";
@@ -21,6 +19,7 @@ import Navbar from "./Navbar";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCVs, deleteCV } from "../Redux/features/cv/cvThunks";
 import DeleteIcon from "@mui/icons-material/Delete";
+import { showNotification, showConfirmDialog } from "../Redux/slices/uiSlice";
 
 /**
  * Extracts a usable ISO/string date from several possible shapes the backend may return.
@@ -75,18 +74,23 @@ const Dashboard = () => {
 
   const handleDownload = (id) => {
     // Payment check placeholder
-    alert(`Payment required to download CV: ${id}`);
+    dispatch(showNotification({ message: `Payment required to download CV: ${id}`, severity: 'warning' }));
   };
 
   const handleShare = (id) => {
     // Payment check placeholder
-    alert(`Payment required to share CV: ${id}`);
+    dispatch(showNotification({ message: `Payment required to share CV: ${id}`, severity: 'warning' }));
   };
 
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this CV?")) {
-      dispatch(deleteCV(id));
-    }
+    dispatch(showConfirmDialog({
+      title: "Delete CV",
+      message: "Are you sure you want to delete this CV? This action cannot be undone.",
+      confirmText: "Delete",
+      onConfirm: () => {
+        dispatch(deleteCV(id));
+      }
+    }));
   };
 
   return (
