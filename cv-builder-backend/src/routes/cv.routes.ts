@@ -169,8 +169,7 @@ router.patch('/:id/autosave', validate(autosaveCVSchema), cvController.autosaveC
  *           type: string
  *     responses:
  *       200:
- *         description: CV deleted successfully
- */
+ *         description:  */
 router.delete('/:id', cvController.deleteCV as RequestHandler);
 
 /**

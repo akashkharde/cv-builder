@@ -15,7 +15,7 @@ export class UserRepository {
    * @param includePassword - Whether to include password hash
    * @returns User document or null
    */
-  async findByEmail(email: string, includePassword: boolean = false): Promise<IUser | null> {
+  async findByEmail(email: string, includePassword: boolean = false): Promise<IUser | null> {    
     const query = User.findOne({ email: email.toLowerCase() });
     if (includePassword) {
       return query.select('+passwordHash').exec();

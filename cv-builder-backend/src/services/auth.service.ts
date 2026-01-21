@@ -83,7 +83,7 @@ export class AuthService {
   async login(identifier: string, password: string): Promise<{ user: IUser; accessToken: string; refreshToken: string }> {
     // Find user by email or username
     let user = await userRepository.findByEmail(identifier, true);
-    
+
     if (!user) {
       user = await userRepository.findByUsername(identifier);
       if (user) {

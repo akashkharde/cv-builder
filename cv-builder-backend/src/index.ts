@@ -1,7 +1,7 @@
 import express, { Express } from 'express';
 import { connectDatabase } from './config/database';
 import { setupSwagger } from './config/swagger';
-import { configureSecurity, configureCORS, sanitizeInput } from './middleware/security';
+import { configureSecurity, configureCORS } from './middleware/security';
 import { errorHandler } from './middleware/errorHandler';
 import { notFoundHandler } from './middleware/notFoundHandler';
 import { apiLimiter } from './middleware/rateLimiter';
@@ -25,12 +25,14 @@ configureSecurity(app);
 configureCORS(app);
 
 // Body parsing middleware
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req: any, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
-
-// Input sanitization
-app.use(sanitizeInput);
 
 // Rate limiting
 app.use('/api', apiLimiter);

@@ -45,6 +45,7 @@ export interface IUser extends Document {
   avatarUrl?: string;
   settings: UserSettings;
   refreshTokens: RefreshToken[];
+  hasLifetimeAccess: boolean;
 }
 
 /**
@@ -114,6 +115,10 @@ const UserSchema = new Schema<IUser>(
         revokedAt: Date,
       },
     ],
+    hasLifetimeAccess: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

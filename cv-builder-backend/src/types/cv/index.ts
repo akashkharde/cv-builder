@@ -24,8 +24,7 @@ export interface Education {
   degreeName?: string;
   institution?: string;
   percentage?: number;
-  startDate?: Date;
-  endDate?: Date;
+  endDate?: string;
   fieldOfStudy?: string;
 }
 
@@ -37,8 +36,6 @@ export interface Experience {
   joiningLocation?: string;
   position?: string;
   ctc?: string;
-  joiningDate?: Date;
-  leavingDate?: Date;
   duration?: string;
   technologies?: string[];
   description?: string;

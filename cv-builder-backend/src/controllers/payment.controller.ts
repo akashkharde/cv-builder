@@ -59,6 +59,7 @@ export const createPaymentIntent = async (
       data: result,
     };
 
+
     res.status(HTTP_STATUS.CREATED).json(response);
   } catch (error) {
     next(error);
@@ -77,7 +78,8 @@ export const handleWebhook = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    await paymentService.handleWebhook(req.body);
+    const signature = req.headers['x-razorpay-signature'] as string;
+    await paymentService.handleWebhook((req as any).rawBody || req.body, signature);
 
     const response: ApiResponse = {
       success: true,
@@ -90,3 +92,28 @@ export const handleWebhook = async (
   }
 };
 
+/**
+ * Handle payment verification
+ * @param req - Express request
+ * @param res - Express response
+ * @param next - Express next function
+ */
+export const verifyPayment = async (
+  req: AuthRequest,
+  res: Response<ApiResponse>,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const body = req.body;
+    const result = await paymentService.verifyPayment(req.user!.userId, body);
+
+    const response: ApiResponse = {
+      success: true,
+      data: result,
+    };
+
+    res.status(HTTP_STATUS.OK).json(response);
+  } catch (error) {
+    next(error);
+  }
+};

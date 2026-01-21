@@ -4,7 +4,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import {
     Typography,
     CircularProgress,
-    Grid,
     Paper,
     TextField,
     Button,
@@ -14,7 +13,6 @@ import {
     IconButton,
     Box,
     Stack,
-    Divider,
 } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import SaveIcon from "@mui/icons-material/Save";
@@ -32,33 +30,26 @@ import ModernCVRenderer from "../components/ModernCVRenderer";
  * Helper: extract a safe string from possible date shapes
  */
 const extractDateString = (value) => {
-    if (!value) return null;
+    if (value === null || value === undefined) return "";
     if (typeof value === "string") return value;
-    if (value instanceof Date) return value.toISOString();
+    if (typeof value === "number") return value.toString();
     if (typeof value === "object") {
         if (typeof value.date === "string") return value.date;
         if (typeof value.$date === "string") return value.$date;
     }
-    return null;
+    return "";
 };
 
-const formatDate = (raw) => {
-    const s = extractDateString(raw);
-    if (!s) return "";
-    const dt = new Date(s);
-    if (Number.isNaN(dt.getTime())) return "";
-    return dt.toLocaleDateString();
-};
 
 const emptyCV = {
     title: "",
     data: {
         basicDetails: {},
-        education: [],
-        experience: [],
-        projects: [],
-        skills: [],
-        socialProfiles: [],
+        education: [{ institution: "", degreeName: "", endDate: "" }],
+        experience: [{ organizationName: "", position: "", duration: "" }],
+        projects: [{ projectTitle: "", technologies: "", duration: "", description: "" }],
+        skills: [{ skillName: "" }],
+        socialProfiles: [{ platformName: "", profileLink: "" }],
     },
 };
 
@@ -67,6 +58,7 @@ const CVEditor = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { currentCV, loading, saveStatus } = useSelector((state) => state.cv);
+    const { user } = useSelector((state) => state.auth);
     const [formData, setFormData] = useState(null);
     const [expanded, setExpanded] = useState("basicDetails");
     const [validationErrors, setValidationErrors] = useState({}); // { "basicDetails.name": "Required", "education.0.institution": "Required" }
@@ -114,7 +106,10 @@ const CVEditor = () => {
                 title: cv.title || "",
                 data: {
                     basicDetails: data.basicDetails || {},
-                    education: Array.isArray(data.education) ? data.education : [],
+                    education: (data.education || []).map(edu => ({
+                        ...edu,
+                        endDate: extractDateString(edu.endDate)
+                    })),
                     experience: (data.experience || []).map(exp => ({
                         ...exp,
                         duration: exp.duration || "",
@@ -122,7 +117,6 @@ const CVEditor = () => {
                     })),
                     projects: (data.projects || []).map(p => ({
                         ...p,
-                        // Map backend 'projectTitle' to frontend 'title'
                         projectTitle: p.projectTitle || p.title || "",
                         duration: p.duration || "",
                         technologies: safeJoin(p.technologies)
@@ -176,9 +170,6 @@ const CVEditor = () => {
         };
     }, [saveStatus]);
 
-    /**
-     * Prepare data for backend (validation fixes)
-     */
     const prepareDataForSave = (data) => {
         if (!data) return {};
         const safeSplit = (val) => {
@@ -220,7 +211,6 @@ const CVEditor = () => {
         };
     };
 
-    // Validation Logic
     const validateForm = () => {
         const errors = {};
         let isValid = true;
@@ -232,45 +222,69 @@ const CVEditor = () => {
             isValid = false;
         }
 
-        // Basic Details - Only these are required
+        const fieldLabels = {
+            "basicDetails.name": "Full Name",
+            "basicDetails.email": "Email",
+            "basicDetails.phone": "Phone",
+            "basicDetails.introductoryParagraph": "Professional Summary",
+            "institution": "Institution",
+            "degreeName": "Degree",
+            "endDate": "Year / End Date",
+            "organizationName": "Company / Organization",
+            "position": "Position",
+            "duration": "Duration",
+            "projectTitle": "Project Title",
+            "technologies": "Technologies",
+            "description": "Project Description",
+            "skillName": "Skill Name",
+            "platformName": "Platform",
+            "profileLink": "Profile Link"
+        };
+
+        // Basic Details - Required
         const basic = data.basicDetails;
-        if (!basic.name?.trim()) errors["basicDetails.name"] = "Full Name is required";
-        if (!basic.email?.trim()) errors["basicDetails.email"] = "Email is required";
-        if (!basic.phone?.trim()) errors["basicDetails.phone"] = "Phone is required";
-        if (!basic.introductoryParagraph?.trim()) errors["basicDetails.introductoryParagraph"] = "Summary is required";
+        if (!basic.name?.trim()) errors["basicDetails.name"] = `${fieldLabels["basicDetails.name"]} is required.`;
+        if (!basic.email?.trim()) errors["basicDetails.email"] = `${fieldLabels["basicDetails.email"]} is required.`;
+        if (!basic.phone?.trim()) errors["basicDetails.phone"] = `${fieldLabels["basicDetails.phone"]} is required.`;
+        if (!basic.introductoryParagraph?.trim()) errors["basicDetails.introductoryParagraph"] = `${fieldLabels["basicDetails.introductoryParagraph"]} is required.`;
 
-        // Helper for arrays - only validate items that have ANY content
-        const validateArray = (section, fields) => {
-            (data[section] || []).forEach((item, index) => {
-                // Check if item has any non-empty field
-                const hasContent = fields.some(field => {
+        const validateArray = (section, fields, sectionLabel) => {
+            const items = data[section] || [];
+
+            if (items.length === 0) {
+                errors[`${section}.empty`] = `${sectionLabel} section is required.`;
+                return;
+            }
+
+            items.forEach((item, index) => {
+                fields.forEach(field => {
                     const val = item[field];
-                    return val && (typeof val !== 'string' || val.trim());
-                });
-
-                // Only validate if the item has some content
-                if (hasContent) {
-                    fields.forEach(field => {
-                        const val = item[field];
-                        if (!val || (typeof val === 'string' && !val.trim())) {
-                            errors[`${section}.${index}.${field}`] = "Required";
+                    if (!val || (typeof val === 'string' && !val.trim())) {
+                        const label = fieldLabels[field] || field;
+                        errors[`${section}.${index}.${field}`] = `${label} is required.`;
+                    } else if (field === "endDate") {
+                        if (!/^\d{4}$/.test(val)) {
+                            errors[`${section}.${index}.${field}`] = `${fieldLabels[field]} must be a valid 4-digit year (e.g., 2024).`;
                         }
-                    });
-                }
+                    } else if (field === "duration") {
+                        if (!/\d/.test(val)) {
+                            errors[`${section}.${index}.${field}`] = `${fieldLabels[field]} must contain numeric values (e.g., 2024 or 2 years).`;
+                        }
+                    }
+                });
             });
         };
 
-        // These sections are OPTIONAL - only validate if user added items
-        validateArray("education", ["institution", "degreeName", "endDate"]);
-        validateArray("experience", ["organizationName", "position", "duration"]);
-        validateArray("projects", ["projectTitle", "technologies", "duration", "description"]);
-        validateArray("skills", ["skillName"]);
-        validateArray("socialProfiles", ["platformName", "profileLink"]);
+        validateArray("education", ["institution", "degreeName", "endDate"], "Education");
+        validateArray("experience", ["organizationName", "position", "duration"], "Experience");
+        validateArray("projects", ["projectTitle", "technologies", "duration", "description"], "Projects");
+        validateArray("skills", ["skillName"], "Skills");
+        validateArray("socialProfiles", ["platformName", "profileLink"], "Social Profiles");
 
         if (Object.keys(errors).length > 0) isValid = false;
 
         setValidationErrors(errors);
-        return isValid;
+        return { isValid, errors };
     };
 
     // Handlers
@@ -310,7 +324,6 @@ const CVEditor = () => {
                 [section]: [...(prev.data[section] || []), initialItem],
             },
         }));
-        // expand the added section for immediate editing
         setExpanded(section);
     };
 
@@ -331,8 +344,59 @@ const CVEditor = () => {
     const handleSave = async () => {
         if (!formData) return;
 
-        if (!validateForm()) {
+        const { isValid, errors } = validateForm();
+        if (!isValid) {
             dispatch(showNotification({ message: "Please fill in all required fields.", severity: 'warning' }));
+
+            // Auto-focus logic
+            const firstErrorKey = Object.keys(errors)[0];
+            if (firstErrorKey) {
+                const parts = firstErrorKey.split('.');
+                const section = parts[0];
+
+                // If section is empty, add an initial item first
+                if (parts[1] === 'empty') {
+                    const sectionInitialItems = {
+                        education: { institution: "", degreeName: "", endDate: "" },
+                        experience: { organizationName: "", position: "", duration: "" },
+                        projects: { projectTitle: "", technologies: "", duration: "", description: "" },
+                        skills: { skillName: "" },
+                        socialProfiles: { platformName: "", profileLink: "" }
+                    };
+                    handleAddItem(section, sectionInitialItems[section]);
+
+                    // Focus the first field after addition
+                    setTimeout(() => {
+                        const fieldsMap = {
+                            education: 'institution',
+                            experience: 'organizationName',
+                            projects: 'projectTitle',
+                            skills: 'skillName',
+                            socialProfiles: 'platformName'
+                        };
+                        const targetId = `${section}.0.${fieldsMap[section]}`;
+                        const element = document.getElementById(targetId);
+                        if (element) {
+                            element.focus();
+                            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 200);
+                } else {
+                    // Expand accordion if needed
+                    if (['education', 'experience', 'projects', 'skills', 'socialProfiles'].includes(section)) {
+                        setExpanded(section);
+                    }
+
+                    // Focus element after a short delay for accordion expansion
+                    setTimeout(() => {
+                        const element = document.getElementById(firstErrorKey);
+                        if (element) {
+                            element.focus();
+                            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 150);
+                }
+            }
             return;
         }
 
@@ -448,24 +512,18 @@ const CVEditor = () => {
 
                         <Stack direction="row" spacing={1.5}>
                             {id && id !== "new" && (
-                                <Button
-                                    variant="outlined"
-                                    color="error"
-                                    startIcon={<DeleteIcon />}
-                                    onClick={handleDelete}
-                                    sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
-                                >
-                                    Delete CV
-                                </Button>
+                                <>
+                                    <Button
+                                        variant="outlined"
+                                        color="error"
+                                        startIcon={<DeleteIcon />}
+                                        onClick={handleDelete}
+                                        sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
+                                    >
+                                        Delete CV
+                                    </Button>
+                                </>
                             )}
-                            <Button
-                                variant="outlined"
-                                color="inherit"
-                                onClick={id && id !== "new" ? () => navigate("/") : handleCancel}
-                                sx={{ borderRadius: 2, textTransform: 'none', px: 3 }}
-                            >
-                                {id && id !== "new" ? "Exit" : "Cancel"}
-                            </Button>
                             <Button
                                 variant="outlined"
                                 color="primary"
@@ -475,11 +533,11 @@ const CVEditor = () => {
                                             title: currentCV.title || "",
                                             data: {
                                                 basicDetails: currentCV.data?.basicDetails || {},
-                                                education: currentCV.data?.education || [],
-                                                experience: currentCV.data?.experience || [],
-                                                projects: currentCV.data?.projects || [],
-                                                skills: currentCV.data?.skills || [],
-                                                socialProfiles: currentCV.data?.socialProfiles || [],
+                                                education: (currentCV.data?.education?.length > 0) ? currentCV.data.education : [{ institution: "", degreeName: "", endDate: "" }],
+                                                experience: (currentCV.data?.experience?.length > 0) ? currentCV.data.experience : [{ organizationName: "", position: "", duration: "" }],
+                                                projects: (currentCV.data?.projects?.length > 0) ? currentCV.data.projects : [{ projectTitle: "", technologies: "", duration: "", description: "" }],
+                                                skills: (currentCV.data?.skills?.length > 0) ? currentCV.data.skills : [{ skillName: "" }],
+                                                socialProfiles: (currentCV.data?.socialProfiles?.length > 0) ? currentCV.data.socialProfiles : [{ platformName: "", profileLink: "" }],
                                             },
                                         });
                                     } else {
@@ -516,6 +574,7 @@ const CVEditor = () => {
                                         <div>
                                             <TextField
                                                 fullWidth
+                                                id="basicDetails.name"
                                                 label="Full Name"
                                                 name="name"
                                                 variant="outlined"
@@ -528,6 +587,7 @@ const CVEditor = () => {
                                         <div>
                                             <TextField
                                                 fullWidth
+                                                id="basicDetails.email"
                                                 label="Email"
                                                 name="email"
                                                 variant="outlined"
@@ -540,6 +600,7 @@ const CVEditor = () => {
                                         <div>
                                             <TextField
                                                 fullWidth
+                                                id="basicDetails.phone"
                                                 label="Phone"
                                                 name="phone"
                                                 variant="outlined"
@@ -554,6 +615,7 @@ const CVEditor = () => {
                                                 fullWidth
                                                 multiline
                                                 rows={4}
+                                                id="basicDetails.introductoryParagraph"
                                                 label="Professional Summary"
                                                 name="introductoryParagraph"
                                                 variant="outlined"
@@ -581,19 +643,25 @@ const CVEditor = () => {
                                     </AccordionSummary>
                                     <AccordionDetails className="p-6">
                                         {(formData.data.education || []).map((edu, index) => (
-                                            <div key={index} className="mb-4 p-4 border rounded relative bg-white">
-                                                <IconButton
-                                                    size="small"
-                                                    className="absolute top-2 right-2"
-                                                    onClick={() => handleRemoveItem("education", index)}
-                                                >
-                                                    <DeleteIcon />
-                                                </IconButton>
+                                            <div key={index} className="mb-6 p-4 border rounded bg-white shadow-sm">
+                                                <div className="flex justify-between items-center mb-4 pb-2 border-b">
+                                                    <Typography variant="subtitle2" className="text-gray-500 font-medium">
+                                                        Education Item #{index + 1}
+                                                    </Typography>
+                                                    <IconButton
+                                                        size="small"
+                                                        onClick={() => handleRemoveItem("education", index)}
+                                                        className="text-gray-400 hover:text-red-600"
+                                                    >
+                                                        <DeleteIcon fontSize="small" />
+                                                    </IconButton>
+                                                </div>
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     <div className="md:col-span-2">
                                                         <TextField
                                                             fullWidth
+                                                            id={`education.${index}.institution`}
                                                             label="Institution"
                                                             value={edu.institution || ""}
                                                             onChange={(e) => handleArrayChange("education", index, "institution", e.target.value)}
@@ -605,6 +673,7 @@ const CVEditor = () => {
                                                     <div>
                                                         <TextField
                                                             fullWidth
+                                                            id={`education.${index}.degreeName`}
                                                             label="Degree"
                                                             value={edu.degreeName || ""}
                                                             onChange={(e) => handleArrayChange("education", index, "degreeName", e.target.value)}
@@ -616,6 +685,7 @@ const CVEditor = () => {
                                                     <div>
                                                         <TextField
                                                             fullWidth
+                                                            id={`education.${index}.endDate`}
                                                             label="Year / End Date"
                                                             value={edu.endDate || ""}
                                                             onChange={(e) => handleArrayChange("education", index, "endDate", e.target.value)}
@@ -649,19 +719,25 @@ const CVEditor = () => {
                                     <AccordionDetails className="p-6">
                                         {(formData.data.experience || []).map((exp, index) => {
                                             return (
-                                                <div key={index} className="mb-4 p-4 border rounded relative bg-white">
-                                                    <IconButton
-                                                        size="small"
-                                                        className="absolute top-2 right-2"
-                                                        onClick={() => handleRemoveItem("experience", index)}
-                                                    >
-                                                        <DeleteIcon />
-                                                    </IconButton>
+                                                <div key={index} className="mb-6 p-4 border rounded bg-white shadow-sm">
+                                                    <div className="flex justify-between items-center mb-4 pb-2 border-b">
+                                                        <Typography variant="subtitle2" className="text-gray-500 font-medium">
+                                                            Experience Item #{index + 1}
+                                                        </Typography>
+                                                        <IconButton
+                                                            size="small"
+                                                            onClick={() => handleRemoveItem("experience", index)}
+                                                            className="text-gray-400 hover:text-red-600"
+                                                        >
+                                                            <DeleteIcon fontSize="small" />
+                                                        </IconButton>
+                                                    </div>
 
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                         <div className="md:col-span-2">
                                                             <TextField
                                                                 fullWidth
+                                                                id={`experience.${index}.organizationName`}
                                                                 label="Company / Organization"
                                                                 value={exp.organizationName || ""}
                                                                 onChange={(e) => handleArrayChange("experience", index, "organizationName", e.target.value)}
@@ -673,6 +749,7 @@ const CVEditor = () => {
                                                         <div>
                                                             <TextField
                                                                 fullWidth
+                                                                id={`experience.${index}.position`}
                                                                 label="Position"
                                                                 value={exp.position || ""}
                                                                 onChange={(e) => handleArrayChange("experience", index, "position", e.target.value)}
@@ -684,6 +761,7 @@ const CVEditor = () => {
                                                         <div>
                                                             <TextField
                                                                 fullWidth
+                                                                id={`experience.${index}.duration`}
                                                                 label="Duration"
                                                                 value={exp.duration || ""}
                                                                 onChange={(e) => handleArrayChange("experience", index, "duration", e.target.value)}
@@ -718,19 +796,25 @@ const CVEditor = () => {
                                     <AccordionDetails className="p-6">
                                         {(formData.data.projects || []).map((project, index) => {
                                             return (
-                                                <div key={index} className="mb-4 p-4 border rounded relative bg-white">
-                                                    <IconButton
-                                                        size="small"
-                                                        className="absolute top-2 right-2"
-                                                        onClick={() => handleRemoveItem("projects", index)}
-                                                    >
-                                                        <DeleteIcon />
-                                                    </IconButton>
+                                                <div key={index} className="mb-6 p-4 border rounded bg-white shadow-sm">
+                                                    <div className="flex justify-between items-center mb-4 pb-2 border-b">
+                                                        <Typography variant="subtitle2" className="text-gray-500 font-medium">
+                                                            Project Item #{index + 1}
+                                                        </Typography>
+                                                        <IconButton
+                                                            size="small"
+                                                            onClick={() => handleRemoveItem("projects", index)}
+                                                            className="text-gray-400 hover:text-red-600"
+                                                        >
+                                                            <DeleteIcon fontSize="small" />
+                                                        </IconButton>
+                                                    </div>
 
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                         <div className="md:col-span-2">
                                                             <TextField
                                                                 fullWidth
+                                                                id={`projects.${index}.projectTitle`}
                                                                 label="Project Title"
                                                                 value={project.projectTitle || ""}
                                                                 onChange={(e) => handleArrayChange("projects", index, "projectTitle", e.target.value)}
@@ -742,6 +826,7 @@ const CVEditor = () => {
                                                         <div>
                                                             <TextField
                                                                 fullWidth
+                                                                id={`projects.${index}.technologies`}
                                                                 label="Technologies (comma separated)"
                                                                 value={project.technologies || ""}
                                                                 onChange={(e) => handleArrayChange("projects", index, "technologies", e.target.value)}
@@ -753,6 +838,7 @@ const CVEditor = () => {
                                                         <div>
                                                             <TextField
                                                                 fullWidth
+                                                                id={`projects.${index}.duration`}
                                                                 label="Duration"
                                                                 value={project.duration || ""}
                                                                 onChange={(e) => handleArrayChange("projects", index, "duration", e.target.value)}
@@ -764,6 +850,7 @@ const CVEditor = () => {
                                                         <div className="md:col-span-2">
                                                             <TextField
                                                                 fullWidth
+                                                                id={`projects.${index}.description`}
                                                                 multiline
                                                                 rows={3}
                                                                 label="Project Description"
@@ -807,6 +894,7 @@ const CVEditor = () => {
                                             <div key={index} className="flex gap-2 mb-2 items-center">
                                                 <TextField
                                                     fullWidth
+                                                    id={`skills.${index}.skillName`}
                                                     label="Skill Name"
                                                     value={skill.skillName || ""}
                                                     onChange={(e) => handleArrayChange("skills", index, "skillName", e.target.value)}
@@ -849,6 +937,7 @@ const CVEditor = () => {
                                                 </IconButton>
                                                 <TextField
                                                     fullWidth
+                                                    id={`socialProfiles.${index}.platformName`}
                                                     label="Platform (e.g. LinkedIn)"
                                                     value={profile.platformName || ""}
                                                     onChange={(e) => handleArrayChange("socialProfiles", index, "platformName", e.target.value)}
@@ -857,6 +946,7 @@ const CVEditor = () => {
                                                 />
                                                 <TextField
                                                     fullWidth
+                                                    id={`socialProfiles.${index}.profileLink`}
                                                     label="Profile Link"
                                                     value={profile.profileLink || ""}
                                                     onChange={(e) => handleArrayChange("socialProfiles", index, "profileLink", e.target.value)}

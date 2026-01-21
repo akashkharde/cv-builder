@@ -8,6 +8,8 @@ import { AuthRequest, ApiResponse, CreateShareLinkRequest, SendCVEmailRequest } 
 import { HTTP_STATUS } from '../utils/constants';
 import { IShareLink } from '../models/ShareLink';
 
+import { User } from '../models/User';
+
 const shareService: ShareService = new ShareService();
 
 /**
@@ -22,9 +24,23 @@ export const createShareLink = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    const userId = req.user!.userId;
     const cvId: string = req.params.id;
     const body: CreateShareLinkRequest = req.body as CreateShareLinkRequest;
     const expiresInSeconds: number | undefined = body.expiresInSeconds;
+
+    // Verify user has paid for lifetime access
+    const user = await User.findById(userId);
+    if (!user || !user.hasLifetimeAccess) {
+      res.status(HTTP_STATUS.PAYMENT_REQUIRED).json({
+        success: false,
+        error: {
+          code: 'PAYMENT_REQUIRED',
+          message: 'Lifetime access is required to share CV. Please make a one-time payment of 1 INR.',
+        },
+      });
+      return;
+    }
 
     const shareLink: IShareLink = await shareService.createShareLink(cvId, expiresInSeconds);
 
@@ -82,11 +98,24 @@ export const sendCVByEmail = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    const userId = req.user!.userId;
     const cvId: string = req.params.id;
     const body: SendCVEmailRequest = req.body as SendCVEmailRequest;
     const email: string = body.email;
 
-    // TODO: Verify user owns the CV and has paid for email share
+    // Verify user has paid for lifetime access
+    const user = await User.findById(userId);
+    if (!user || !user.hasLifetimeAccess) {
+      res.status(HTTP_STATUS.PAYMENT_REQUIRED).json({
+        success: false,
+        error: {
+          code: 'PAYMENT_REQUIRED',
+          message: 'Lifetime access is required to share CV. Please make a one-time payment of 1 INR.',
+        },
+      });
+      return;
+    }
+
     await shareService.sendCVByEmail(cvId, email);
 
     const response: ApiResponse = {

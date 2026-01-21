@@ -13,6 +13,7 @@ import Dashboard from "./Pages/Dashboard";
 import TemplateSelection from "./Pages/TemplateSelection";
 import CVEditor from "./Pages/CVEditor";
 import CVPreview from "./Pages/CVPreview";
+import Payment from "./Pages/Payment";
 import Notification from "./components/Notification";
 import ConfirmDialog from "./components/ConfirmDialog";
 
@@ -34,7 +35,7 @@ function App() {
   }
   return (
     <>
-      <ConfirmDialog /> { /* Wait, I named it ConfirmDialog in import */}
+      <ConfirmDialog />
       <Notification />
       <Routes>
         {/* Public routes */}
@@ -49,6 +50,7 @@ function App() {
           <Route path="/templates" element={<TemplateSelection />} />
           <Route path="/editor/:id" element={<CVEditor />} />
           <Route path="/preview/:id" element={<CVPreview />} />
+          <Route path="/payment" element={<Payment />} />
         </Route>
 
 

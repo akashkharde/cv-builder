@@ -139,7 +139,7 @@ const ModernCVRenderer = ({ cvData }) => {
                             <Box key={i} className="flex flex-col md:flex-row">
                                 <Box className="w-full md:w-36 flex-shrink-0 mb-1 md:mb-0">
                                     <Typography variant="body2" style={{ color: dateColor, fontWeight: 500 }}>
-                                        {exp.joiningDate ? new Date(exp.joiningDate).getFullYear() : ""} - {exp.leavingDate ? (new Date(exp.leavingDate).getFullYear()) : "Present"}
+                                        {exp.duration || ""}
                                     </Typography>
                                 </Box>
                                 <Box className="flex-grow">
@@ -189,7 +189,7 @@ const ModernCVRenderer = ({ cvData }) => {
                             <Box key={i} className="flex flex-col md:flex-row">
                                 <Box className="w-full md:w-36 flex-shrink-0 mb-1 md:mb-0">
                                     <Typography variant="body2" style={{ color: dateColor, fontWeight: 500 }}>
-                                        {edu.endDate ? new Date(edu.endDate).getFullYear() : ""}
+                                        {edu.endDate || ""}
                                     </Typography>
                                 </Box>
                                 <Box>

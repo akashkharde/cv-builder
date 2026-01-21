@@ -26,8 +26,7 @@ interface Education {
   degreeName?: string;
   institution?: string;
   percentage?: number;
-  startDate?: Date;
-  endDate?: Date;
+  endDate?: string;
   fieldOfStudy?: string;
 }
 
@@ -39,8 +38,6 @@ interface Experience {
   joiningLocation?: string;
   position?: string;
   ctc?: string;
-  joiningDate?: Date;
-  leavingDate?: Date;
   duration?: string;
   technologies?: string[];
   description?: string;
@@ -140,8 +137,7 @@ const CVSchema = new Schema<ICV>(
           degreeName: String,
           institution: String,
           percentage: Number,
-          startDate: Date,
-          endDate: Date,
+          endDate: String,
           fieldOfStudy: String,
         },
       ],
@@ -151,9 +147,7 @@ const CVSchema = new Schema<ICV>(
           joiningLocation: String,
           position: String,
           ctc: String,
-          joiningDate: Date,
-          leavingDate: Date,
-      duration: String,
+          duration: String,
           technologies: [String],
           description: String,
         },

@@ -1,9 +1,6 @@
 import helmet from 'helmet';
 import cors from 'cors';
 import { Express } from 'express';
-import mongoSanitize from 'mongo-sanitize';
-import { Request, Response, NextFunction } from 'express';
-
 
 
 /**
@@ -36,30 +33,5 @@ export const configureCORS = (app: Express): void => {
   }));
 };
 
-
-const sanitizeObject = <T = unknown>(input: T): T => {
-  return mongoSanitize(input) as T;
-};
-
-
-/**
- * MongoDB injection prevention middleware
- * Removes $ operators and dot notation from user input
- */
-export const sanitizeInput = (req: Request, _res: Response, next: NextFunction): void => {
-  if (req.body && typeof req.body === 'object') {
-    req.body = sanitizeObject<Record<string, unknown>>(req.body as Record<string, unknown>);
-  }
-
-  if (req.query && typeof req.query === 'object') {
-    req.query = sanitizeObject(req.query);
-  }
-
-  if (req.params && typeof req.params === 'object') {
-    req.params = sanitizeObject<Record<string, string>>(req.params as Record<string, string>);
-  }
-
-  next();
-};
 
 

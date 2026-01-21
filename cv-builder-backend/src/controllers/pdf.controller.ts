@@ -7,6 +7,7 @@ import { PDFService } from '../services/pdf.service';
 import { AuthRequest, ApiResponse, GeneratePDFRequest } from '../types';
 import { HTTP_STATUS } from '../utils/constants';
 import { IPDFJob } from '../models/PDFJob';
+import { User } from '../models/User';
 
 const pdfService: PDFService = new PDFService();
 
@@ -22,14 +23,25 @@ export const generatePDF = async (
   next: NextFunction
 ): Promise<void> => {
   try {
+    const userId = req.user!.userId;
     const cvId: string = req.params.id;
     const body: GeneratePDFRequest = req.body as GeneratePDFRequest;
     const { layoutId, pageSize, includeImage } = body;
 
-    // TODO: Verify user owns the CV and has paid for download
-    // For now, just create the job
+    // Verify user has paid for lifetime access
+    const user = await User.findById(userId);
+    if (!user || !user.hasLifetimeAccess) {
+      res.status(HTTP_STATUS.PAYMENT_REQUIRED).json({
+        success: false,
+        error: {
+          code: 'PAYMENT_REQUIRED',
+          message: 'Lifetime access is required to generate/download CV. Please make a one-time payment of 1 INR.',
+        },
+      });
+      return;
+    }
 
-    const job: IPDFJob = await pdfService.generatePDF(req.user!.userId, cvId, layoutId, {
+    const job: IPDFJob = await pdfService.generatePDF(userId, cvId, layoutId, {
       pageSize,
       includeImage,
     });

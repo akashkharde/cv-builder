@@ -26,8 +26,7 @@ const educationEntrySchema = Joi.object({
   degreeName: Joi.string().max(100).optional().allow(''),
   institution: Joi.string().max(200).optional().allow(''),
   percentage: Joi.number().min(0).max(100).optional(),
-  startDate: Joi.date().optional(),
-  endDate: Joi.date().optional(),
+  endDate: Joi.string().max(50).optional().allow(''),
   fieldOfStudy: Joi.string().max(100).optional().allow(''),
 });
 
@@ -39,8 +38,6 @@ const experienceEntrySchema = Joi.object({
   joiningLocation: Joi.string().max(100).optional().allow(''),
   position: Joi.string().max(100).optional().allow(''),
   ctc: Joi.string().max(50).optional().allow(''),
-  joiningDate: Joi.date().optional(),
-  leavingDate: Joi.date().optional(),
   duration: Joi.string().max(50).optional().allow(''),
   technologies: Joi.array().items(Joi.string()).optional(),
   description: Joi.string().max(1000).optional().allow(''),

@@ -21,8 +21,10 @@ export interface CreatePaymentIntentRequest {
  * Payment intent response
  */
 export interface PaymentIntentResponse {
-  clientSecret: string;
-  paymentId: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
 }
 
 /**

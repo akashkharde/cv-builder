@@ -13,6 +13,8 @@ import {
 
 import EditIcon from "@mui/icons-material/Edit";
 import VisibilityIcon from "@mui/icons-material/Visibility";
+import DownloadIcon from "@mui/icons-material/Download";
+import ShareIcon from "@mui/icons-material/Share";
 
 import { useNavigate } from "react-router-dom";
 import Navbar from "./Navbar";
@@ -55,8 +57,8 @@ const formatDate = (raw) => {
 const Dashboard = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
   const { cvs, loading, error } = useSelector((state) => state.cv);
-
 
   useEffect(() => {
     dispatch(fetchCVs());
@@ -73,13 +75,22 @@ const Dashboard = () => {
   };
 
   const handleDownload = (id) => {
-    // Payment check placeholder
-    dispatch(showNotification({ message: `Payment required to download CV: ${id}`, severity: 'warning' }));
+    if (!user?.hasLifetimeAccess) {
+      dispatch(showNotification({ message: "Lifetime access required. Redirecting to payment...", severity: "info" }));
+      navigate(`/payment?cvId=${id}`);
+      return;
+    }
+    // Redirect to preview and trigger download there, or implement a background download
+    navigate(`/preview/${id}?download=true`);
   };
 
   const handleShare = (id) => {
-    // Payment check placeholder
-    dispatch(showNotification({ message: `Payment required to share CV: ${id}`, severity: 'warning' }));
+    if (!user?.hasLifetimeAccess) {
+      dispatch(showNotification({ message: "Lifetime access required. Redirecting to payment...", severity: "info" }));
+      navigate(`/payment?cvId=${id}`);
+      return;
+    }
+    dispatch(showNotification({ message: `Sharing options for CV: ${id}`, severity: 'info' }));
   };
 
   const handleDelete = (id) => {
@@ -189,6 +200,10 @@ const Dashboard = () => {
 
                         <IconButton onClick={() => handleEdit(id)} aria-label="edit">
                           <EditIcon />
+                        </IconButton>
+
+                        <IconButton onClick={() => handleDownload(id)} aria-label="download" color="primary">
+                          <DownloadIcon />
                         </IconButton>
                       </div>
 

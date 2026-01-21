@@ -78,5 +78,36 @@ router.post('/create-intent', authenticate, paymentController.createPaymentInten
  */
 router.post('/webhook', paymentController.handleWebhook);
 
+/**
+ * @swagger
+ * /api/payments/verify:
+ *   post:
+ *     summary: Verify Razorpay payment
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - razorpay_order_id
+ *               - razorpay_payment_id
+ *               - razorpay_signature
+ *             properties:
+ *               razorpay_order_id:
+ *                 type: string
+ *               razorpay_payment_id:
+ *                 type: string
+ *               razorpay_signature:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Payment verified successfully
+ */
+router.post('/verify', authenticate, paymentController.verifyPayment as RequestHandler);
+
 export default router;
 
